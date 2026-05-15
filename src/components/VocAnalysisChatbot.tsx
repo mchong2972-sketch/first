@@ -5,6 +5,19 @@ import { useCallback, useRef, useState } from "react";
 type Role = "user" | "assistant";
 type Msg = { role: Role; content: string };
 
+/** 자주 묻는 질문 — 칩에는 짧은 단어, 전송에는 전체 문장 */
+const QUICK_PROMPTS: { label: string; query: string }[] = [
+  { label: "총 건수", query: "총 요청이 몇 건이야?" },
+  { label: "집계 기간", query: "집계 기간이 언제부터 언제야?" },
+  { label: "공수 합계", query: "처리 공수 합계 알려줘" },
+  { label: "시스템별", query: "시스템별로 알려줘" },
+  { label: "처리자별", query: "처리자별로 알려줘" },
+  { label: "빨리 받으려면", query: "누구한테 물어보면 가장 빨리 처리받을 수 있을까?" },
+  { label: "정리 후보", query: "시스템 중에 무엇을 없애도 될까?" },
+  { label: "많았던 날", query: "요청이 가장 많았던 날은?" },
+  { label: "요약", query: "데이터 요약해줘" },
+];
+
 const WELCOME: Msg = {
   role: "assistant",
   content:
@@ -29,42 +42,55 @@ export function VocAnalysisChatbot() {
     });
   }, []);
 
+  const deliver = useCallback(
+    async (next: Msg[]) => {
+      setMessages(next);
+      setLoading(true);
+      scrollBottom();
+      try {
+        const res = await fetch("/api/voc-chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: next }),
+        });
+        const data = (await res.json()) as { reply?: string; error?: string; mode?: string };
+
+        if (!res.ok) {
+          throw new Error(data.error ?? `요청 실패 (${res.status})`);
+        }
+        if (!data.reply) throw new Error("응답 형식이 올바르지 않습니다.");
+        const replyText = data.reply;
+
+        setMessages((prev) => [...prev, { role: "assistant", content: replyText }]);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : "오류가 발생했습니다.";
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", content: `죄송합니다. 처리하지 못했습니다.\n\n${msg}` },
+        ]);
+      } finally {
+        setLoading(false);
+        scrollBottom();
+      }
+    },
+    [scrollBottom],
+  );
+
   const send = useCallback(async () => {
     const text = input.trim();
     if (!text || loading) return;
-
     setInput("");
-    const next: Msg[] = [...messages, { role: "user", content: text }];
-    setMessages(next);
-    setLoading(true);
-    scrollBottom();
+    await deliver([...messages, { role: "user", content: text }]);
+  }, [input, loading, messages, deliver]);
 
-    try {
-      const res = await fetch("/api/voc-chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next }),
-      });
-      const data = (await res.json()) as { reply?: string; error?: string; mode?: string };
-
-      if (!res.ok) {
-        throw new Error(data.error ?? `요청 실패 (${res.status})`);
-      }
-      if (!data.reply) throw new Error("응답 형식이 올바르지 않습니다.");
-      const replyText = data.reply;
-
-      setMessages((prev) => [...prev, { role: "assistant", content: replyText }]);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "오류가 발생했습니다.";
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: `죄송합니다. 처리하지 못했습니다.\n\n${msg}` },
-      ]);
-    } finally {
-      setLoading(false);
-      scrollBottom();
-    }
-  }, [input, loading, messages, scrollBottom]);
+  const sendQuick = useCallback(
+    async (query: string) => {
+      const t = query.trim();
+      if (!t || loading) return;
+      await deliver([...messages, { role: "user", content: t }]);
+    },
+    [loading, messages, deliver],
+  );
 
   return (
     <>
@@ -81,6 +107,19 @@ export function VocAnalysisChatbot() {
           <div className="border-b border-spotify-border bg-spotify-raised px-3 py-2.5">
             <p className="text-sm font-bold text-white">분석 데이터 Q&amp;A</p>
             <p className="text-xs text-spotify-muted">이 페이지 집계·목록과 동일한 데이터</p>
+            <div className="mt-2 flex flex-wrap gap-1.5" role="toolbar" aria-label="자주 묻는 질문">
+              {QUICK_PROMPTS.map(({ label, query }) => (
+                <button
+                  key={query}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void sendQuick(query)}
+                  className="rounded-full border border-spotify-border-mid bg-spotify-surface px-2.5 py-1 text-[11px] font-semibold text-spotify-muted transition hover:border-spotify-green hover:text-white disabled:opacity-40"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div
