@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --sp-base: #121212;
+  --sp-surface: #181818;
+  --sp-raised: #1f1f1f;
+  --sp-card: #252525;
+  --sp-green: #1ed760;
+  --sp-text: #ffffff;
+  --sp-muted: #b3b3b3;
+}
+
+body {
+  @apply min-h-screen bg-spotify-black font-sans text-white antialiased;
+  background-image: radial-gradient(ellipse 120% 80% at 50% -20%, #1a2f1f 0%, transparent 55%),
+    radial-gradient(ellipse 80% 50% at 100% 50%, #151518 0%, transparent 45%),
+    radial-gradient(ellipse 60% 40% at 0% 80%, #181818 0%, transparent 50%);
+  background-attachment: fixed;
+}
+
+::selection {
+  background-color: rgba(30, 215, 96, 0.35);
+  color: #fff;
+}

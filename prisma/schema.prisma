@@ -1,0 +1,20 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:../data/voc-chat.db"
+}
+
+/// 챗봇 1회 질문–답변 턴 (히스토리·분석용)
+model VocChatTurn {
+  id               String   @id @default(cuid())
+  userMessage      String
+  assistantMessage String
+  mode             String
+  llmModel         String?
+  createdAt        DateTime @default(now())
+
+  @@index([createdAt])
+}
